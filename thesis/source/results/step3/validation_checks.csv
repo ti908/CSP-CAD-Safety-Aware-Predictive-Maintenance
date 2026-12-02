@@ -1,0 +1,85 @@
+model,check,passed
+RandomForest,record counts,True
+RandomForest,50 folds,True
+RandomForest,partition,True
+RandomForest,scenarios,True
+RandomForest,no duplicate fold/scenario,True
+RandomForest,prediction fold counts,True
+RandomForest,tuning fold/scenario counts,True
+RandomForest,probabilities sum 1,True
+RandomForest,prediction sets sizes,True
+RandomForest,manifest full,True
+RandomForest,n_train,True
+RandomForest,n_probability_calibration,True
+RandomForest,n_conformal_calibration,True
+RandomForest,n_policy_tuning,True
+RandomForest,n_test,True
+RandomForest,recomputed roc_auc,True
+RandomForest,recomputed pr_auc,True
+RandomForest,recomputed brier_score,True
+RandomForest,recomputed conformal_coverage,True
+RandomForest,recomputed avg_conformal_set_size,True
+RandomForest,recomputed failure_class_coverage,True
+RandomForest,cost arithmetic,True
+RandomForest,coverage identity,True
+RandomForest,tuning selected cost,True
+XGBoost,record counts,True
+XGBoost,50 folds,True
+XGBoost,partition,True
+XGBoost,scenarios,True
+XGBoost,no duplicate fold/scenario,True
+XGBoost,prediction fold counts,True
+XGBoost,tuning fold/scenario counts,True
+XGBoost,probabilities sum 1,True
+XGBoost,prediction sets sizes,True
+XGBoost,manifest full,True
+XGBoost,n_train,True
+XGBoost,n_probability_calibration,True
+XGBoost,n_conformal_calibration,True
+XGBoost,n_policy_tuning,True
+XGBoost,n_test,True
+XGBoost,recomputed roc_auc,True
+XGBoost,recomputed pr_auc,True
+XGBoost,recomputed brier_score,True
+XGBoost,recomputed conformal_coverage,True
+XGBoost,recomputed avg_conformal_set_size,True
+XGBoost,recomputed failure_class_coverage,True
+XGBoost,cost arithmetic,True
+XGBoost,coverage identity,True
+XGBoost,tuning selected cost,True
+RUSBoost,record counts,True
+RUSBoost,50 folds,True
+RUSBoost,partition,True
+RUSBoost,scenarios,True
+RUSBoost,no duplicate fold/scenario,True
+RUSBoost,prediction fold counts,True
+RUSBoost,tuning fold/scenario counts,True
+RUSBoost,probabilities sum 1,True
+RUSBoost,prediction sets sizes,True
+RUSBoost,manifest full,True
+RUSBoost,n_train,True
+RUSBoost,n_probability_calibration,True
+RUSBoost,n_conformal_calibration,True
+RUSBoost,n_policy_tuning,True
+RUSBoost,n_test,True
+RUSBoost,recomputed roc_auc,True
+RUSBoost,recomputed pr_auc,True
+RUSBoost,recomputed brier_score,True
+RUSBoost,recomputed conformal_coverage,True
+RUSBoost,recomputed avg_conformal_set_size,True
+RUSBoost,recomputed failure_class_coverage,True
+RUSBoost,cost arithmetic,True
+RUSBoost,coverage identity,True
+RUSBoost,tuning selected cost,True
+RandomForest vs XGBoost,matching partitions,True
+RUSBoost vs RandomForest,matching partitions,True
+RUSBoost vs XGBoost,matching partitions,True
+RandomForest,source hash repeated_cv_runner_final.py,True
+RandomForest,source hash cv_helpers.py,True
+RandomForest,source hash model_builders.py,True
+XGBoost,source hash repeated_cv_runner_final.py,True
+XGBoost,source hash cv_helpers.py,True
+XGBoost,source hash model_builders.py,True
+RUSBoost,source hash repeated_cv_runner_final.py,True
+RUSBoost,source hash cv_helpers.py,True
+RUSBoost,source hash model_builders.py,True

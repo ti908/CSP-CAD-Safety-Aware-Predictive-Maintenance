@@ -1,0 +1,865 @@
+\documentclass[12pt]{report}
+\usepackage{setspace}
+\onehalfspacing
+\emergencystretch=2em
+\usepackage[hyphens]{url}
+\usepackage{seqsplit}
+\usepackage[a4paper, margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{verbatim}
+\usepackage{tabularx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{soul}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}   
+\usepackage{float}  
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\usepackage{caption}
+\title{Conformal Selective Prediction with Cost-Aware Deferral Frameworks for Predictive Maintenance}
+\author{Martin Walter Ampah}
+\date{August 7, 2026}
+\usepackage[style=ieee,backend=biber]{biblatex}
+\addbibresource{references.bib}
+\begin{document}
+\begin{titlepage}
+\begin{center}
+\huge{\textbf{Master's Thesis}}\\[3em]
+{\Large\textbf{Conformal Selective Prediction with Cost-Aware Deferral Frameworks for Predictive Maintenance}}\\[3em]
+{\large\textbf{Martin Walter Ampah}}\\[3em]
+{\large\textbf{August 7, 2026}}\\[3em]
+{\large\textbf{Department of Computer Science and Electrical Engineering, Kumamoto University}}
+\end{center}
+\end{titlepage}
+
+\chapter*{Acknowledgements}
+\addcontentsline{toc}{chapter}{Acknowledgements}
+
+I would like to express my deepest gratitude to my academic supervisor, Professor Masayoshi Aritsugi, for his invaluable guidance, insightful feedback, and continuous encouragement throughout the course of this research. His flexibility in allowing me to explore and express my ideas freely has been instrumental in shaping this thesis. I am equally thankful to the faculty and staff of the Department of Computer Science and Electrical Engineering, Kumamoto University, for providing an intellectually stimulating and supportive environment that enabled the successful completion of this work.
+
+I extend my sincere appreciation to my supervisory committee members: Professor Masayoshi Aritsugi,  Professor Yasunobu Nohara, and Professor Motoki Amagasaki, as well as Associate Professor Israel Mendonca and Assistant Professor Thanda Shwe, for their patient instruction, constructive evaluations, and for the opportunity to be part of this academic journey. I also wish to express heartfelt thanks to the doctoral and master’s course colleagues in the DBMS/Algorithm Lab, including Elisha Senoo and Lia Angriani, and all others whose contributions and discussions made this journey enriching and enjoyable.
+
+Special recognition goes to JICA and the ABE Initiative, my JICA programme officer, Ms Nozomi Kanekatsu, for generously sponsoring my master’s program in Japan. Their support has been vital to the realisation of this academic dream. My warmest appreciation goes to my family.
+
+To my mother, Margaret Donkor, my brother, Leon Ampah, and my uncle, Kojo De-graft Donkor, thank you for your unwavering love, encouragement, support and understanding. I am also grateful to my Managing Director. My heartfelt thanks to my dear friends: Rodgers Muyokani, Noah Muchanga and Phyo Min Mia. Thank you for always being there with encouragement and friendship.
+
+\begin{abstract}
+Predictive-maintenance classifiers can provide useful failure-risk estimates, but automated decisions may be unreliable when failure events are rare and uncertainty is poorly characterized. This thesis evaluates a predictive-maintenance adaptation of conformal selective prediction with cost-aware deferral (CSP-CAD) on the synthetic AI4I 2020 benchmark. Random Forest, XGBoost and RUSBoost were evaluated using five stratified folds repeated ten times. Within each outer fold, data were separated into model-training (50\%), probability-calibration (10\%), conformal-calibration (10\%), policy-tuning (10\%) and held-out test (20\%) partitions. Isotonic calibration, split conformal prediction and tuning-selected deferral policies were assessed under three complete hypothetical cost tuples $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})$: $(10,1,1)$, $(20,1,2)$ and $(30,1,5)$.
+
+On held-out folds, mean AUROC was 0.9460 for Random Forest, 0.9557 for XGBoost and 0.9554 for RUSBoost, whereas mean AUPRC was 0.6813, 0.6807 and 0.5567, respectively. At nominal conformal miscoverage $\alpha=0.10$, empirical marginal coverage was 92.84\%, 92.59\% and 91.74\%, but empirical failure-class coverage was only 27.90\%, 26.55\% and 9.91\%. Under the primary hypothetical cost tuple $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})=(20,1,2)$, mean held-out cost per sample was 0.24124 for Random Forest, 0.25589 for XGBoost and 0.24873 for RUSBoost. The $(10,1,1)$ and $(30,1,5)$ tuples were evaluated as sensitivity scenarios. A supplementary matched disagreement-resolution experiment selected actions on policy-tuning data and evaluated frozen actions on held-out observations; it did not establish general cost improvement or held-out recall guarantees.
+
+These findings support a descriptive comparison of uncertainty-aware selective decision policies on this benchmark, but do not establish failure-class conformal guarantees, held-out recall guarantees or actual industrial savings. The 50 evaluation folds overlap, the operational penalties are hypothetical, and the synthetic dataset provides neither temporal nor machine-group validation. The study therefore presents CSP-CAD as a benchmark-tested decision-support adaptation rather than a deployment-validated safety system.
+\end{abstract}
+
+\pagenumbering{roman}
+
+\tableofcontents
+
+
+\clearpage
+
+
+\listoffigures
+\listoftables
+\listofalgorithms
+
+
+\chapter{Introduction}
+\pagenumbering{arabic}
+\section{Research Background}
+
+The increasing adoption of Industry 4.0 technologies has transformed modern manufacturing by enabling continuous monitoring of industrial equipment through interconnected sensors and intelligent control systems\parencite{milena_nacchia_9579cedf}. This digital transformation has generated large volumes of operational data that can be analysed to improve equipment reliability, optimise maintenance schedules, and reduce production downtime \parencite{a__arokiaraj_jovith_344676cd}. Among these applications, predictive maintenance has emerged as one of the most important data-driven maintenance strategies because it enables maintenance activities to be scheduled according to the actual condition of equipment rather than predetermined intervals or reactive failure events.
+
+Unlike corrective maintenance, which responds after equipment failure, and preventive maintenance, which follows fixed maintenance schedules regardless of equipment condition, predictive maintenance seeks to identify signs of impending failure before breakdown occurs \parencite{hicham_taoufyq_b654d5bc}. This enables maintenance interventions to be performed only when necessary, reducing unnecessary servicing, extending equipment lifespan, and minimising unplanned production interruptions. Consequently, predictive maintenance has become a critical component of intelligent manufacturing systems across industries such as aerospace, automotive manufacturing, energy production, and offshore engineering \parencite{aditi_namdeo_5798ec4f}.
+
+Recent advances in machine learning have significantly improved the ability to detect machine failures from sensor measurements. Ensemble learning algorithms, including Random Forest, Extreme Gradient Boosting (XGBoost), and RUSBoost, can learn nonlinear relationships between operational variables and equipment failures \parencite{tom___klie_tik_cddab1d8}. Despite these advances, predictive performance alone is insufficient for many industrial applications. In safety-critical environments, maintenance decisions based solely on classification accuracy may still result in costly false alarms, missed failures, or unreliable automated recommendations when prediction confidence is low \parencite{nikitha_gandra_3bb53892}.
+
+An important limitation of conventional machine learning models is that they typically produce a prediction for every observation, regardless of the model's confidence. While many algorithms output probabilities, these probabilities are often poorly calibrated and may not accurately reflect the true likelihood of failure \parencite{jakob_gawlikowski_9033adbb}. As a result, highly confident predictions can still be incorrect, reducing trust in automated maintenance systems and increasing operational risk.
+
+Reliable uncertainty estimation has therefore become an increasingly important research area within trustworthy artificial intelligence. Instead of relying exclusively on point predictions, uncertainty-aware machine learning seeks to quantify the confidence associated with each prediction so that uncertain cases can be identified before maintenance decisions are made. Probability calibration improves the reliability of predicted probabilities, while conformal prediction provides statistically valid prediction sets with finite-sample marginal coverage guarantees under the exchangeability assumption \parencite{xiaofan_zhou_094ad51c}. These techniques provide complementary information: calibration concerns the reliability of predicted probabilities, whereas conformal prediction provides a set-valued assessment with a marginal coverage guarantee only when its required assumptions and calibration protocol hold. Such a guarantee does not imply failure-class conditional coverage.
+
+Selective prediction extends this concept by allowing an intelligent system to abstain from making automated decisions when uncertainty exceeds an acceptable level \parencite{neeraj_varshney_1a40c289}. Rather than forcing a potentially incorrect prediction, uncertain observations may instead be referred for further inspection or expert review. Such decision-support mechanisms are particularly attractive in predictive maintenance, where the consequences of incorrect decisions often differ substantially. Missing an impending machine failure may lead to catastrophic production losses, whereas unnecessary maintenance primarily incurs inspection costs and equipment downtime. Consequently, maintenance decision-making should account not only for predictive accuracy but also for the operational costs associated with different types of decision errors.
+
+Motivated by these challenges, this research adapts a Conformal Selective Prediction with Cost-Aware Deferral (CSP-CAD) approach to predictive maintenance, drawing on prior cost-aware conformal deferral research in clinical triage \parencite{hyun_kwon_6280535f}. The evaluated framework integrates calibrated probabilistic machine learning, split conformal prediction, and cost-aware selective prediction within a unified decision-support pipeline. By allowing uncertain predictions to be deferred while incorporating operational cost considerations into decision-making, the framework aims to improve the reliability, transparency, and practical usefulness of machine learning-assisted predictive maintenance.
+\section{Problem Statement}
+
+Machine learning has significantly improved predictive maintenance by enabling automated identification of machine failures from operational sensor data. However, most predictive maintenance systems continue to prioritise predictive performance while assuming that every observation should receive an automated prediction \parencite{jacky_chen_b87d5c6b}. In safety-critical industrial environments, this assumption may lead to unreliable maintenance decisions when models encounter uncertain operating conditions.
+
+Three important challenges remain. First, probability estimates produced by many machine learning models are often poorly calibrated, reducing the reliability of confidence estimates used during decision-making. Second, conventional classifiers rarely provide formal measures of predictive uncertainty, making it difficult to distinguish reliable predictions from uncertain ones. Third, most predictive maintenance frameworks do not explicitly incorporate operational costs when deciding whether to issue an automated prediction or defer the decision for further inspection.
+
+Although probability calibration, conformal prediction, and selective prediction have been studied extensively, their integration into cost-aware predictive-maintenance decision support warrants empirical examination. Related conformal selective deferral methods already exist in other application domains \parencite{hyun_kwon_6280535f}; the contribution examined here is their adaptation and evaluation for predictive maintenance. This limitation motivates the present research.
+
+The central research problem addressed in this thesis is therefore: \textbf{How can calibrated probabilistic machine learning, Split Conformal Prediction, and cost-aware selective prediction be integrated to improve the reliability and operational effectiveness of predictive maintenance under severe class imbalance?}
+\section{Research Aims and Objectives}
+
+The aim of this research is to develop and evaluate a Conformal Selective Prediction with Cost-Aware Deferral (CSP-CAD) framework that integrates calibrated machine learning, conformal prediction, and cost-aware selective prediction to examine uncertainty-aware decision support for predictive maintenance on the synthetic AI4I 2020 benchmark, without claiming deployment-level safety validation.
+
+To achieve this aim, the following objectives were established:
+\begin{enumerate}
+\item 
+
+Develop predictive machine learning models capable of identifying machine failures using the AI4I 2020 predictive maintenance dataset.\item 
+
+Improve the reliability of predicted probabilities through isotonic regression probability calibration.\item 
+
+Quantify predictive uncertainty using Split Conformal Prediction with probability-based nonconformity scores.\item 
+
+Develop a cost-aware selective prediction framework that balances false-negative, false-positive, and deferral costs when making maintenance decisions.\item 
+
+Integrate conformal prediction information into the selective prediction framework to support uncertainty-aware deferral decisions.\item 
+
+Evaluate the framework with 5-fold cross-validation repeated 10 times, using disjoint within-fold training, probability calibration, conformal calibration, policy tuning, and held-out test partitions. Report classification, calibration, conformal-set, and selective-decision metrics, distinguish tuning curves from held-out test results, and compare complete cost tuples $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})\in\{(10,1,1),(20,1,2),(30,1,5)\}$
+\end{enumerate}
+\section{Research Contributions}
+
+This thesis makes the following principal contributions to uncertainty-aware predictive maintenance.
+
+1.     \textbf{Integrated Predictive Maintenance Framework}
+
+A unified Conformal Selective Prediction with Cost-Aware Deferral (CSP-CAD) framework is developed by integrating calibrated probabilistic machine learning, Split Conformal Prediction, and selective prediction into a single predictive maintenance pipeline.
+
+2.     \textbf{Cost-Aware Deferral Strategy}
+
+A selective prediction policy is evaluated under three prespecified, hypothetical relative cost scenarios for false negatives, false positives, and deferrals. Its thresholds are selected on policy-tuning data, and the resulting decisions are evaluated on held-out test observations; these scenarios are not measured industrial costs.
+
+3.     \textbf{Adaptation of Conformal-Aware Deferral to Predictive Maintenance}
+
+The research adapts an existing conformal-aware deferral idea to the predictive maintenance domain by combining confidence-based thresholds with conformal prediction sets. Ambiguous or empty prediction sets are not treated as reliable singleton decisions; the resulting deferral policy is evaluated as decision support, not as evidence that human review occurred.
+
+4.     \textbf{Comprehensive Experimental Evaluation}
+
+The proposed framework is evaluated using repeated stratified cross-validation consisting of 5 folds and 10 repeats (50 evaluation runs). Performance is assessed using classification, calibration, empirical marginal conformal coverage, set composition, and operational decision metrics. The 50 evaluation folds overlap and therefore are not 50 independent experiments; reported outcomes describe this synthetic benchmark and its evaluation protocol, not general deployment guarantees.
+\section{Thesis Organization}
+
+This research thesis is structured into five main chapters to systematically address the research aim and objectives:
+
+\textbf {• Chapter 1}
+
+Introduction: This chapter provides an overview of the research topic, outlines the research’s aim and specific objectives, details the motivation and justification for the study, and presents the overall arrangement of the thesis.
+
+\textbf {• Chapter 2}
+
+Literature Review: This chapter offers an in-depth analysis of existing prognostic methodologies, critically examining the evolution of predictive maintenance from standard point-estimation towards robust, uncertainty-aware decision support systems.
+
+\textbf {• Chapter 3}
+
+Methodology: This chapter presents the proposed Conformal Selective Prediction with Cost-Aware Deferral Framework, including model training, calibration procedures, conformal prediction methodology, and deferral optimisation. It details the rigorous mathematical formulation of the risk-cost utility function, establishing the thresholding mechanism required to optimise system-level decision-making.
+
+\textbf {• Chapter 4}
+
+Analysis and Results Discussion: This chapter presents held-out experimental results and comparisons of predictive performance, calibration, conformal prediction, and deferral strategies, including a separately evaluated matched disagreement-resolution extension.
+
+\textbf{• Chapter 5}
+
+Conclusion and Recommendation Discussion: This concluding chapter synthesises the empirical findings, examines cost and deferral trade-offs without assuming monotonic improvement, and outlines future work in industrial prognostic systems. This chapter also discusses the implications of the findings, limitations of the study, and opportunities for future research.
+
+\chapter{Literature Review }
+
+The review aims to establish the current state of knowledge, identify key methodologies, and highlight research gaps that this thesis seeks to address.
+\section{Background}
+
+This section introduces the fundamental concepts and theoretical frameworks that underpin the methodology and objectives of this research.
+\subsubsection{2.1.1 Theoretical Foundations of Predictive Maintenance}
+
+Predictive maintenance (PdM) is a condition-based maintenance strategy that aims to anticipate equipment failures using operational data collected from industrial systems \parencite{mounia_achouch_bed65517}. Unlike corrective maintenance, which responds after failures occur, and preventive maintenance, which follows fixed maintenance schedules, predictive maintenance estimates equipment health to enable maintenance activities before failures occur. When appropriately validated and deployed, this approach may improve equipment reliability, reduce unplanned downtime, and lower maintenance costs; such benefits are not directly established by the synthetic benchmark examined in this thesis.
+
+The rapid adoption of Industry 4.0 technologies has accelerated the use of predictive maintenance through the integration of sensors, Industrial Internet of Things (IIoT) devices, and data-driven monitoring systems. These technologies continuously collect operational information, allowing machine learning algorithms to identify patterns associated with equipment degradation and impending failures. Predictive maintenance methods have been investigated across manufacturing, transportation, energy, and other industrial domains; adoption and deployment outcomes vary by application. Manufacturing diagnostic and prognostic practices have also been surveyed \parencite{gregory_w__vogl_fff35c2b}.
+
+Despite these advances, predictive maintenance remains challenging because industrial datasets are typically highly imbalanced, with failure events occurring far less frequently than normal operating conditions. In addition, many existing approaches prioritise predictive accuracy while providing limited information about the reliability or uncertainty of their predictions \parencite{songyan_pi_dae32a42}. These limitations reduce confidence in automated maintenance decisions, particularly in high-risk operational environments.
+
+Addressing these challenges has motivated the increasing adoption of machine learning techniques capable of learning complex failure patterns from industrial data. The following section reviews the application of machine learning methods for predictive maintenance and discusses their strengths and limitations.
+\subsubsection{2.1.2 Machine Learning for Predictive Maintenance}
+
+Machine learning has become a key enabling technology for predictive maintenance by learning patterns from historical sensor measurements to predict equipment failures before they occur. Unlike traditional statistical or rule-based approaches, machine learning algorithms can model complex and non-linear relationships between operational variables, making them well suited to modern industrial systems where large volumes of sensor data are continuously generated \parencite{shadia_yahya_baroud_7e6e4c89}.
+
+A wide range of supervised learning algorithms has been applied to predictive maintenance, including Logistic Regression, Decision Trees, Support Vector Machines, Random Forest, Gradient Boosting, and Extreme Gradient Boosting (XGBoost). Ensemble learning methods have received particular attention because they combine multiple weak or diverse learners to improve predictive accuracy, robustness, and generalisation \parencite{khushboo_jain_4b5f9e02}. Random Forest and XGBoost are commonly studied as flexible nonlinear predictors, but their relative performance and generalisation depend on dataset, training protocol, class imbalance, and evaluation design. Similarly, RUSBoost combines random undersampling with boosting to improve minority class detection in highly imbalanced datasets.
+
+Despite these advances, the performance of machine learning models cannot be evaluated solely by conventional classification metrics such as accuracy or the Area Under the Receiver Operating Characteristic Curve (AUROC). In predictive maintenance, failure events are typically rare, causing standard classifiers to become biased towards the majority class \parencite{ali_h__hakami_5fcb9465}. As a result, models with high overall accuracy may still perform poorly when identifying the critical minority failure cases.
+
+These challenges highlight the importance of developing machine learning models that not only achieve strong predictive performance but also effectively handle class imbalance and produce reliable predictions. The following section therefore reviews existing approaches for addressing class imbalance in predictive maintenance applications. 
+\subsubsection{2.1.3 Machine Learning under Class Imbalance}
+
+Class imbalance is one of the most significant challenges in predictive maintenance because machine failures occur much less frequently than normal operating conditions. As a result, machine learning models trained on imbalanced datasets tend to favour the majority class, often producing high overall accuracy while failing to correctly identify the relatively few failure events that are of greatest operational importance. This limitation makes conventional accuracy an inadequate measure of model performance in safety-critical applications. Precision--recall analysis is particularly informative when the positive class is rare \parencite{takaya_saito_3cbc34fc}.
+
+To address this challenge, various imbalance learning strategies have been proposed. Data-level approaches, such as random oversampling, random undersampling, and the Synthetic Minority Over-sampling Technique (SMOTE), attempt to rebalance the class distribution before model training \parencite{justin_johnson_ae486b5f}. Algorithm-level approaches, including cost-sensitive learning and ensemble methods such as RUSBoost, instead modify the learning process to improve the detection of minority class instances without relying solely on data resampling \parencite{imane_araf_1b561975}.
+
+These techniques can improve minority-class detection in some settings, but improvements are not universal and must be evaluated on held-out observations. Many methods focus primarily on increasing recall or reducing class imbalance but provide limited information regarding the confidence or uncertainty associated with their predictions. In predictive maintenance, where false negatives may lead to unexpected equipment failures and false positives may result in unnecessary maintenance, reliable uncertainty estimation is equally important for supporting informed maintenance decisions.
+
+These limitations have motivated research into uncertainty-aware machine learning methods that complement predictive performance with reliable confidence estimates. The following section reviews probability calibration techniques that improve the reliability of predicted probabilities and provide the foundation for subsequent uncertainty quantification methods.
+\subsubsection{2.1.4 Probability Calibration }
+
+Probability calibration is the process of adjusting the probability estimates produced by a machine learning model so that predicted confidence levels more accurately reflect observed event frequencies \parencite{telmo_m__silva_filho_91a6e8c0}. While many classifiers achieve high predictive accuracy, their probability estimates are often overconfident or underconfident, making them unreliable for decision-making in safety-critical applications. In predictive maintenance, poorly calibrated probabilities may lead to inappropriate maintenance actions by either underestimating the likelihood of machine failure or generating unnecessary interventions.
+
+Several post-hoc calibration techniques have been proposed to improve the reliability of probabilistic predictions. Common approaches include Platt Scaling, Isotonic Regression, and Temperature Scaling, each aiming to transform raw model outputs into better-calibrated probability estimates. Isotonic regression provides a flexible, non-parametric monotonic calibration mapping; however, it can overfit on small calibration samples and must be fitted on data disjoint from subsequent evaluation \parencite{telmo_m__silva_filho_91a6e8c0}.
+
+Probability calibration targets agreement between predicted probabilities and observed frequencies, but does not by itself provide finite-sample coverage guarantees for prediction sets or reliable per-instance correctness guarantees. Consequently, additional uncertainty quantification methods are required to determine when machine learning predictions can be trusted and when further inspection may be necessary. This motivates the use of uncertainty-aware learning techniques, which are discussed in the following section.
+\subsubsection{2.1.5 Uncertainty Quantification}
+
+Uncertainty quantification (UQ) aims to measure the reliability of machine learning predictions by estimating the degree of confidence associated with each decision. Unlike conventional classifiers that provide only a predicted class label, uncertainty-aware models communicate how certain they are about their predictions \parencite{jos__mena_d121084c}. Such information can support risk-aware evaluation in predictive maintenance, where incorrect decisions may have asymmetric consequences; however, uncertainty scores alone do not establish safe deployment.
+
+In machine learning, uncertainty is commonly categorised as \textbf{aleatoric uncertainty}, which arises from inherent variability or noise in the data, and \textbf{epistemic uncertainty}, which reflects uncertainty in the model due to limited or incomplete knowledge \parencite{eyke_h_llermeier_62f399d6}. Various approaches have been proposed to quantify predictive uncertainty, including Bayesian methods, ensemble learning, Monte Carlo sampling techniques, and distribution-free methods such as conformal prediction. Each approach offers different trade-offs between computational complexity, interpretability, and statistical guarantees.
+
+The interpretability and statistical properties of uncertainty estimates differ across methods; uncertainty must be connected to an explicitly specified decision rule before operational consequences can be assessed. This has motivated increasing interest in conformal prediction, which provides statistically valid prediction sets with finite-sample marginal coverage guarantees under the exchangeability assumption. The following section reviews conformal prediction and its application to uncertainty-aware predictive maintenance.
+\subsubsection{2.1.6 Conformal Prediction}
+
+Conformal prediction (CP) is a distribution-free uncertainty quantification framework that complements machine learning models by producing prediction sets with finite-sample marginal coverage guarantees under the assumption of exchangeability \parencite{xiaofan_zhou_094ad51c}. Conformal prediction returns a set of labels that may be empty, singleton, or multi-label; the set is not automatically a calibrated per-observation probability statement. This characteristic makes conformal prediction particularly attractive for safety-critical applications where understanding prediction reliability is as important as predictive accuracy.
+
+Several variants of conformal prediction have been proposed, including Full Conformal Prediction, Split Conformal Prediction, Mondrian Conformal Prediction, and Adaptive Conformal Prediction. Among these approaches, Split Conformal Prediction has gained widespread adoption because it is computationally efficient, model-agnostic, and easily integrated with existing machine learning algorithms \parencite{xiaofan_zhou_094ad51c}. Conformal prediction has been studied in medical and engineering settings. Its usual finite-sample guarantee concerns marginal label coverage under exchangeability and a valid calibration procedure, not improved classification performance, failure-class conditional coverage, or validity under arbitrary distribution shift.
+
+Despite these advances, the application of conformal prediction in predictive maintenance remains relatively limited. Existing studies have primarily focused on improving uncertainty estimation or prediction coverage, while less attention has been given to integrating conformal prediction with operational decision-making processes. In particular, relatively few studies have investigated how conformal prediction can support selective prediction and cost-aware maintenance decisions by identifying observations that should be deferred for additional inspection.
+
+These limitations have motivated growing interest in combining conformal prediction with selective prediction frameworks that explicitly incorporate uncertainty into automated decision-making. The following section reviews selective prediction and cost-aware deferral strategies that enable machine learning systems to abstain from uncertain predictions while balancing operational risks and maintenance costs.
+\paragraph{Validity conditions and prediction-set interpretation.}
+For split conformal classification, a standard nonconformity score is $s_i=1-\widehat p_{y_i}(x_i)$ on an independent conformal-calibration subset of size $m$. With target miscoverage $\alpha$, the finite-sample quantile uses the adjusted rank $\lceil(m+1)(1-\alpha)\rceil$ (subject to the usual $+\infty$ convention when the rank exceeds $m$). The resulting marginal coverage statement relies on exchangeability of calibration and future test observations and a fixed predictor before conformal calibration. It does not ensure that failure cases alone achieve $1-\alpha$ coverage, and a 90\% observed rate is not a proof of exchangeability. In binary classification, prediction sets may be empty, singleton, or ambiguous; a deferral policy must specify how each is handled. The AI4I benchmark is synthetic, and this thesis does not validate temporal drift or machine-group transfer.
+
+\subsubsection{2.1.7 Selective Prediction and Cost-Aware Deferral}
+
+Selective prediction extends conventional machine learning by allowing a model to abstain from making predictions when uncertainty exceeds an acceptable level \parencite{benjamin_kompa_81310346}. Instead of forcing an automated decision for every observation, selective prediction identifies uncertain cases and refers them for additional analysis or expert review. This approach is particularly valuable in safety-critical applications, where the consequences of incorrect predictions may outweigh the benefits of full automation.
+
+Several selective prediction strategies have been proposed in the literature, including confidence-based rejection, reject-option classification, and human-in-the-loop decision support. These methods typically rely on prediction confidence or uncertainty estimates to determine whether an automated prediction should be accepted or deferred. Selective prediction may reduce retained prediction error, but it also reduces automated coverage and can increase total cost when deferral penalties are substantial \parencite{ji_xin_3907b40a}.
+
+More recently, cost-aware deferral frameworks have been introduced to explicitly incorporate the asymmetric costs associated with different decision outcomes. Rather than maximising predictive accuracy alone, these approaches compare policies using an explicit cost function. In this thesis the cost tuples $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})\in\{(10,1,1),(20,1,2),(30,1,5)\}$ are hypothetical relative penalty scenarios, not empirically measured maintenance expenditures \parencite{krishnamurthy_dvijotham_8c6e4ac5}. In predictive maintenance, such cost-sensitive strategies are particularly important because undetected equipment failures may result in substantially greater operational losses than unnecessary maintenance inspections.
+
+Although selective prediction and cost-aware deferral have demonstrated promising results across several application domains, their integration with calibrated probabilities and conformal prediction remains relatively unexplored in predictive maintenance. This limitation motivates the research presented in this thesis, which integrates these complementary techniques into a unified uncertainty-aware maintenance decision-support framework.
+\subsubsection{2.1.8 Research Gap and Summary}
+
+Existing research studies machine-failure classification, probability calibration, conformal prediction, and selective decision rules. Their empirical benefits depend on the benchmark, model, split design, and decision costs; conformal validity is a conditional marginal-coverage statement, not an unconditional claim of safety.
+
+These methods have also been combined in prior research, including cost-aware conformal selective prediction for clinical triage; this thesis therefore does not claim to invent their general combination.
+
+The present research question is how a calibrated conformal selective-decision pipeline behaves on a rare-failure predictive-maintenance benchmark when tuning and test observations are kept separate and false-negative, false-positive, and deferral penalties are considered jointly \parencite{hyun_kwon_6280535f}.
+
+A single train--test split can be sensitive to the partition. Repeated stratified cross-validation allows evaluation across multiple partitions, but overlapping training and test samples mean that the resulting fold records are not independent experiments. Cross-validation design and model-selection pitfalls have been discussed in the methodological literature \parencite{damjan_krstaji__9817ae2a}. It does not provide temporal or machine-group generalisation evidence.
+
+To address these gaps, this research adapts a \textbf{Conformal Selective Prediction with Cost-Aware Deferral (CSP-CAD) framework} that integrates calibrated probabilistic machine learning, standard Split Conformal Prediction using probability-based nonconformity scores, and cost-aware selective prediction within a unified predictive maintenance pipeline. This builds on the work of Kwon and Kim from their published report on Conformal selective prediction with cost aware deferral for safe clinical triage under distribution shift  \parencite{hyun_kwon_6280535f}. The evaluation uses five stratified folds repeated ten times, with disjoint within-fold training (50\%), probability calibration (10\%), conformal calibration (10\%), policy tuning (10\%), and held-out testing (20\%). Model selection and threshold tuning must not use test labels. The study reports empirical marginal conformal coverage, including empty-set frequency where available, and evaluates the full operational cost scenarios. A supplementary safety-constrained disagreement-resolution analysis is treated as an extension rather than proof of deployment safety.
+
+\chapter{Proposed Methodology}
+\section{Introduction}
+
+This chapter delineates the architectural design of the cost-aware conformal deferral framework, designed to examine uncertainty-aware decisions in a controlled synthetic benchmark. The framework utilises the AI4I 2020 Predictive Maintenance data set to systematically evaluate empirical behavior of uncertainty-aware maintenance classification. By leveraging conformal prediction, the methodology constructs marginal prediction sets under exchangeability and disjoint calibration conditions, moving beyond traditional point-prognostic approaches that often lack explicit uncertainty quantification \parencite{mihaela_mitici_a250fb26}. 
+
+\section{CSP-CAD Evaluation Workflow}
+\begin{figure}[htbp]
+\centering
+\fbox{\begin{minipage}{0.87\textwidth}\centering\small
+AI4I 2020 synthetic dataset\\[3pt]
+$\downarrow$\\[3pt]
+Repeated stratified outer CV: 5 folds $\times$ 10 repeats\\[3pt]
+$\downarrow$\\[3pt]
+Disjoint partitions: train 50\% $\mid$ probability calibration 10\% $\mid$ conformal calibration 10\%\\[3pt]
+policy tuning 10\% $\mid$ held-out test 20\%\\[3pt]
+$\downarrow$\\[3pt]
+RF / RUSBoost / XGBoost $\to$ isotonic calibration $\to$ conformal sets\\[3pt]
+$\downarrow$\\[3pt]
+Recall-oriented classifier threshold $b^*$ $\to$ cost-aware deferral threshold $\tau^*$\\[3pt]
+$\downarrow$\\[3pt]
+Freeze policy $\to$ evaluate held-out test predictions and deferrals
+\end{minipage}}
+\caption{CSP-CAD evaluation workflow with distinct probability-calibration, conformal-calibration, policy-tuning, and held-out test partitions. Cost scenarios are $(C_{\mathrm{FN}}/C_{\mathrm{FP}}/C_{\mathrm{DEF}})=(10/1/1),(20/1/2),(30/1/5)$.}
+\label{fig:Cost-AwareFramework}
+\end{figure}
+\begin{algorithm}[htbp]
+\caption{Repeated-CV CSP-CAD evaluation}\label{alg:cspcad}
+\KwIn{AI4I dataset $D$; $K=5$, $R=10$, $\alpha=0.10$; three complete cost tuples}
+\KwOut{Held-out test records and repeated-fold summaries}
+\For{each of the $R\times K=50$ outer stratified folds}{
+Split into disjoint train (50\%), probability calibration (10\%), conformal calibration (10\%), tuning (10\%), and test (20\%)\;
+Fit each base classifier using train only; fit isotonic calibrator using probability calibration only\;
+Compute nonconformity scores and the implemented quantile using conformal calibration only\;
+Select classification threshold $b^*$ on tuning data using the recall-constrained, precision-oriented rule\;
+\ForEach{assumed cost tuple $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})$}{
+Select deferral threshold $\tau^*$ on tuning data by lexicographic minimization of cost, deferral fraction, and threshold\;
+Freeze the policy; compute conformal sets, retained labels, deferrals, and metrics on the held-out test fold\;
+Evaluate the disagreement-resolution extension separately, selecting its action on tuning data only\;
+}
+}
+Aggregate fold metrics descriptively; do not treat repeated folds as independent experiments\;
+\end{algorithm}
+\section{Dataset Description and Problem Definition}
+
+The experiments in this study were conducted using the \textbf{AI4I 2020 Predictive Maintenance Dataset}, a publicly available benchmark dataset for machine failure prediction. The dataset contains \textbf{10,000 observations} representing synthetic industrial operating conditions, where each observation corresponds to the state of a manufacturing machine during operation. Machine failure is treated as a binary classification problem, with the target variable indicating whether a failure occurred during a given operating cycle.
+
+The dataset comprises a combination of categorical and continuous operating variables that describe machine conditions. Product type is represented as a categorical feature, while air temperature, process temperature, rotational speed, torque, and tool wear are recorded as numerical variables. These features provide the information used by the machine learning models to estimate the probability of machine failure.
+
+Although the AI4I dataset is generated from simulated industrial processes, it has been used as a synthetic benchmark for imbalanced binary failure classification; it does not provide machine-group identifiers or a validated chronological deployment split. This makes it suitable for evaluating uncertainty-aware predictive maintenance frameworks.
+
+\begin{table}[htbp]
+\centering
+\caption{Dataset Summary}
+\label{tab:state_features}
+\small
+\begin{tabularx}{\textwidth}{
+    >{\raggedright\arraybackslash}p{4.8cm}
+    >{\raggedright\arraybackslash}p{6.2cm}
+    >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+
+Dataset &
+AI4I 2020 Predictive Maintenance \\
+
+Total observations &
+10,000 \\
+
+Prediction task &
+Binary Classification \\
+
+Target variable &
+Machine Failure \\
+
+Failure Observations &
+339 \\
+
+Normal Observations &
+9,661 \\
+
+Failure Rate &
+3.39\% \\
+
+Number of Input Features &
+6 \\
+
+Feature Types &
+Numerical and Categorical \\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Input Features}
+\label{tab:input_features}
+\small
+\begin{tabularx}{\textwidth}{
+    >{\raggedright\arraybackslash}p{4.8cm}
+    >{\raggedright\arraybackslash}p{6.2cm}
+    >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Feature} & \textbf{Type} & \textbf{Description}\\
+\midrule
+
+Product Type &
+Categorical &
+Product quality category (L, M, H) \\
+
+Air Temperature &
+Numerical &
+Ambient operating temperature (K) \\
+
+Process Temperature &
+Numerical &
+Ambient operating temperature (K) \\
+
+Rotational Speed &
+Numerical &
+Rotational speed (rpm) \\
+
+Torque &
+Numerical &
+Applied torque (Nm) \\
+
+Tool Wear &
+Numerical &
+Tool wear duration (minutes)\\
+
+Machine Failure &
+Target &
+Binary failure label \\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Problem Definition}
+The objective of this research is to develop an uncertainty-aware predictive maintenance framework that predicts machine failure while identifying observations for which automated predictions are insufficiently reliable. Let  $x \in \mathbb{R}^{d}$ denote the feature vector describing a machine's operating condition and $y \in \{0, 1\}$ denote the corresponding machine state, where  $y = 1$ represents machine failure and $y = 0 $ represents normal operation.
+\begin{equation}\label{eq:thesis_failure_probability}p_1(x)=\Pr(Y=1\mid X=x).\end{equation}
+
+The framework estimates the probability of machine failure using supervised machine learning models. These probability estimates are subsequently calibrated, used to construct conformal prediction sets, and incorporated into a cost-aware selective prediction strategy that either issues an automated maintenance recommendation or defers uncertain cases for further inspection.
+
+\section{Data Preprocessing}
+\subsubsection{3.5.1 Overview}
+
+The evaluation runner selects the configured input features and constructs a numeric product-type feature before creating the outer cross-validation splits. Specifically, it extracts the first character of the original Product ID and fits a \texttt{LabelEncoder} to these product-type values on the \emph{full dataset}. The resulting category mapping is reused across folds. Because this encoder is fitted before the split, it does not satisfy a strictly training-only preprocessing protocol; it can use the category vocabulary of held-out observations. It does not inspect failure labels, and the three product-type categories are known from the dataset description, so this is a limited feature-vocabulary leakage risk rather than demonstrated target leakage. The evaluation runner does not apply a fitted numerical scaler, resampling procedure, or feature-selection estimator. Each predictive model is fitted on the designated training subset, with calibration and policy tuning performed on separate subsets. These observations are based on the archived runner and model builders, not on a separately authenticated execution-time code snapshot.
+\subsubsection{3.5.2 Preprocessing Steps}
+
+The preprocessing procedure consisted of the following sequential steps:
+\subsubsection{Step 1: Removal of Identifier Variables}
+
+The raw \textbf{UDI} and \textbf{Product ID} identifier columns are not included as model inputs. However, the first character of \textbf{Product ID} is used to derive the \textbf{Product\_ID} categorical feature described below; consequently, the product-type information is retained while the original identifier string is excluded.
+
+\subsubsection{Step 2: Categorical Feature Encoding}
+
+The \textbf{Product Type} feature, consisting of \textbf{Low (L)}, \textbf{Medium (M)}, and \textbf{High (H)}, was derived from the first character of \textbf{Product ID} and mapped to integer codes by \texttt{sklearn.preprocessing.LabelEncoder}. In the archived runner, \texttt{fit\_transform} is called on all dataset rows \emph{before} the outer split, rather than being fitted within each training fold. This global, feature-only vocabulary fit is a potential preprocessing-boundary leakage risk; the fitted encoder does not use the machine-failure target.
+\subsubsection{Step 3: Feature Standardisation}
+
+No z-score standardisation or other numerical scaling transformation is applied in the evaluation runner for Random Forest, RUSBoost, or XGBoost. Although the RUSBoost configuration includes \texttt{preprocessing.scale: true}, the runner does not read this setting or construct a scaler. The XGBoost configuration specifies \texttt{scale: false}. Thus the earlier claim that all numerical features were standardised is not supported by the implementation.
+
+
+\section{Machine Learning Models}
+\subsubsection{3.7.1 Overview}
+
+Three ensemble machine learning algorithms—\textbf{Random Forest (RF)}, \textbf{RUSBoost}, and \textbf{Extreme Gradient Boosting (XGBoost)}—were selected as the primary classifiers in the proposed framework. In addition, \textbf{Logistic Regression (LR)} and \textbf{Decision Tree (DT)} were considered as contextual baselines in the earlier thesis; the primary 50-fold CSP-CAD evidence covers RF, RUSBoost, and XGBoost, and does not establish a matched LR/DT policy comparison.
+
+The selected models represent a progression from simple linear classification to tree-based ensemble learning, providing a rationale for the selected model families; only the three ensemble models enter the primary policy evaluation.
+\subsubsection{3.7.2 Logistic Regression}
+
+Logistic Regression was included as a baseline classifier because of its simplicity, interpretability, and widespread use in binary classification problems. The model estimates the probability of machine failure using a logistic function applied to a linear combination of the input features. Although its capacity to capture complex nonlinear relationships is limited, it provides an important benchmark against which more sophisticated ensemble methods can be evaluated.
+
+\subsubsection{3.7.3 Decision Tree}
+
+Decision Tree was selected as an interpretable baseline capable of modelling nonlinear relationships through recursive feature partitioning. The model constructs a hierarchy of decision rules that partition the feature space into increasingly homogeneous subsets. Its transparent decision structure provides an easily interpretable benchmark, although individual trees are generally more susceptible to overfitting than ensemble methods.
+\subsubsection{3.7.4 Random Forest}
+
+Random Forest was selected as one of the primary classifiers due to its robustness, ability to model nonlinear interactions, and resistance to overfitting. The algorithm combines multiple decision trees trained on bootstrap samples while introducing random feature selection at each split. Final predictions are obtained through majority voting across the ensemble.
+\begin{equation}\label{eq:rf_majority_vote}\hat y_{\mathrm{RF}}(x)=\operatorname{mode}\{T_1(x),\ldots,T_B(x)\}.\end{equation}
+
+\subsubsection{3.7.5 RUSBoost}
+
+RUSBoost was selected because it combines random under-sampling with adaptive boosting, making it particularly suitable for highly imbalanced classification problems such as predictive maintenance. At each boosting iteration, majority-class observations are randomly under-sampled before training a weak learner. Subsequent iterations focus increasingly on previously misclassified observations, allowing the ensemble to improve minority-class detection while mitigating class imbalance.
+\subsubsection{3.7.6 XGBoost}
+
+XGBoost was selected because of its computational efficiency, regularisation mechanisms, and strong predictive performance on structured tabular datasets. The model builds an additive ensemble of decision trees by sequentially minimising a regularised objective function through gradient boosting. Regularisation helps reduce model complexity and improves generalisation performance.
+
+\subsubsection{3.7.7 Hyperparameter Configuration}
+
+\begin{table}[htbp]
+\centering
+\captionsetup{justification=raggedright,singlelinecheck=false}
+\caption{Hyperparameter Optimisation Strategy}
+\label{tab:hyperparameter_features}
+\small
+\begin{tabularx}{\textwidth}{
+    >{\raggedright\arraybackslash}p{5.8cm}
+    >{\raggedright\arraybackslash}p{6.2cm}
+    >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Aspect} & \textbf{Description}\\
+\midrule
+
+Configuration files &
+YAML configuration files \\
+
+Hyperparameter search &
+Grid Search \\
+
+Optimisation objective &
+Highest validation performance \\
+
+Validation strategy &
+Repeated Stratified Cross-Validation \\
+
+Final model &
+Best-performing configuration \\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\section{Problem formulation}\label{sec:method_problem}
+We consider binary predictive maintenance with input features $x\in\mathcal X$ and outcome $y\in\{0,1\}$, where $y=1$ denotes machine failure. A decision-support system may issue a normal-operation prediction, issue a failure prediction, or defer the observation for external assessment. Let $C_{\mathrm{FN}}$, $C_{\mathrm{FP}}$, and $C_{\mathrm{DEF}}$ denote the respective costs of a retained false negative, a retained false positive, and a deferred observation. For a labeled evaluation sample $\mathcal S$, the empirical operational cost per observation is
+\begin{equation}\label{eq:operational_cost}
+ \widehat{\mathcal C}_{\mathcal S}=\frac{C_{\mathrm{FN}}\,\mathrm{FN}_{\mathcal S}+C_{\mathrm{FP}}\,\mathrm{FP}_{\mathcal S}+C_{\mathrm{DEF}}\,N_{\mathrm{deferred},\mathcal S}}{|\mathcal S|}.
+\end{equation}
+Deferred cases incur a fixed assumed penalty, without modeling subsequent inspection, intervention, or failure outcomes. All three coefficients are dimensionless relative penalty units rather than observed monetary costs. The scenarios
+\[
+(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})\in\{(10,1,1),\,(20,1,2),\,(30,1,5)\}
+\]
+are prespecified sensitivity settings for comparing decisions under different assumed consequences; they are not empirically validated industrial cost ratios.
+
+\section{Probability estimation and calibration}\label{sec:method_calibration}
+For each outer cross-validation fold, a base classifier $f$ is fitted on the training partition $\mathcal D_{\mathrm{train}}$. The fitted classifier is then calibrated on a disjoint probability-calibration partition $\mathcal D_{\mathrm{prob}}$ using \texttt{CalibratedClassifierCV} with the method specified in the model configuration. The resulting class probabilities are denoted $\widehat p_y(x)$ for $y\in\{0,1\}$, with $\widehat p_0(x)+\widehat p_1(x)=1$. The fitted classifier and its calibration mapping are held fixed during subsequent conformal calibration, policy tuning, and test evaluation. The primary Random Forest, XGBoost, and RUSBoost configurations each specify isotonic probability calibration (\texttt{calibration.method: isotonic}); the evaluation runner passes this value to \texttt{CalibratedClassifierCV}.
+
+\section{Split conformal prediction}\label{sec:method_conformal}
+Using a separate conformal-calibration partition $\mathcal D_{\mathrm{conf}}=\{(x_i,y_i)\}_{i=1}^{m}$, we compute the nonconformity scores
+\begin{equation}\label{eq:nonconformity}
+ s_i=1-\widehat p_{y_i}(x_i).
+\end{equation}
+For miscoverage level $\alpha$, the conformal threshold is the order statistic
+\begin{equation}\label{eq:quantile_level}
+ k=\left\lceil(m+1)(1-\alpha)\right\rceil,\qquad
+ q_\alpha=\begin{cases}s_{(k)},&k\leq m,\\+\infty,&k>m,\end{cases}
+\end{equation}
+where $s_{(k)}$ is the $k$th smallest calibration nonconformity score. For $m=1000$ and $\alpha=0.10$, $k=901$ (one-based indexing). The threshold is computed from the conformal-calibration partition only and is fixed before policy tuning and held-out testing. Under exchangeability of calibration and test observations, this standard split-conformal construction gives the usual finite-sample marginal coverage guarantee \parencite{anastasios_n__angelopoulos_422a1902}. It does not provide class-conditional coverage or a guarantee under temporal dependence, distribution shift, or unseen-machine deployment \parencite{rina_foygel_barber_41b29d15}.
+The prediction set is
+\begin{equation}\label{eq:prediction_set}
+ \Gamma_\alpha(x)=\left\{y\in\{0,1\}:1-\widehat p_y(x)\leq q_\alpha\right\}.
+\end{equation}
+In binary classification, $\Gamma_\alpha(x)$ may be empty, a singleton, or contain both labels. Marginal conformal coverage refers to $\Pr\{Y\in\Gamma_\alpha(X)\}$; it is distinct from coverage conditional on $Y=1$. Empirical coverage near $1-\alpha$ does not itself establish exchangeability.
+
+\section{Cost-sensitive classification threshold}\label{sec:method_threshold}
+On the disjoint policy-tuning partition $\mathcal D_{\mathrm{tune}}$, a grid of classification thresholds $\mathcal B$ is evaluated. For each $b\in\mathcal B$, the provisional label is $\widehat y_b(x)=\mathbf 1\{\widehat p_1(x)\geq b\}$. Let $R_{\mathrm{tune}}(b)$ and $P_{\mathrm{tune}}(b)$ denote its empirical recall and precision, respectively, and let $r_0$ be the configured recall target. The implemented selection rule is
+\begin{equation}\label{eq:base_threshold}
+ b^*=\begin{cases}
+ \underset{b\in\mathcal B:\,R_{\mathrm{tune}}(b)\geq r_0}{\operatorname{argmax}}\big(P_{\mathrm{tune}}(b),b\big),&\text{if the feasible set is nonempty},\\
+ \underset{b\in\mathcal B}{\operatorname{argmax}}\big(R_{\mathrm{tune}}(b),P_{\mathrm{tune}}(b),b\big),&\text{otherwise},
+ \end{cases}
+\end{equation}
+where tuple comparisons are lexicographic. The implementation defaults to $r_0=0.90$ if no configuration override is supplied. The nine archived RF, XGBoost, and RUSBoost YAML configurations specify the same grid: $\mathcal B=\operatorname{linspace}(0.01,0.50,100)$ (inclusive endpoints) and $r_0=0.90$. The grid and recall target are used for tuning, not as an independent-test recall guarantee. Although the archived YAML files and runner agree, an immutable manifest binding their exact versions to the saved 50-fold outputs is unavailable. This threshold-selection rule is recall-constrained and precision-oriented; it does not directly minimize the operational cost in Eq.~\eqref{eq:operational_cost}.
+
+\section{Conformal selective prediction and cost-aware deferral}\label{sec:method_deferral}
+For an observation $x$, define the calibrated confidence $c(x)=\max\{\widehat p_0(x),\widehat p_1(x)\}$. Given a deferral threshold $\tau$, the implemented decision is
+\begin{equation}\label{eq:deferral_indicator}
+ d_{\tau}(x)=\mathbf 1\!\left\{c(x)<\tau\ \lor\ |\Gamma_\alpha(x)|\ne1\right\},
+\end{equation}
+when conformal-set deferral is enabled. More generally, the second condition is omitted when the configuration flag \texttt{defer\_on\_ambiguous} is disabled. A nondeferred observation receives the independently thresholded classifier label $\widehat y_{b^*}(x)$, \emph{not necessarily} the label contained in its conformal singleton. Empty and two-label conformal sets trigger deferral under Eq.~\eqref{eq:deferral_indicator}.
+
+For each cost triple $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})$, the deferral threshold is selected exclusively on $\mathcal D_{\mathrm{tune}}$ from a configured grid $\mathcal T$:
+\begin{equation}\label{eq:tau_selection}
+ \tau^*=\underset{\tau\in\mathcal T}{\operatorname{argmin}}\left(
+ \widehat{\mathcal C}_{\mathrm{tune}}(\tau),
+ \widehat{D}_{\mathrm{tune}}(\tau),\tau\right),
+\end{equation}
+with lexicographic minimization, where $\widehat D_{\mathrm{tune}}$ is the deferred fraction. The resulting $b^*$, $q_\alpha$, and $\tau^*$ are fixed before independent-test evaluation. This procedure does not jointly optimize $b$ and $\tau$: the classification threshold is selected first and the deferral threshold second. All nine archived model configurations specify $\mathcal T=\operatorname{linspace}(0.50,0.99,100)$, with both endpoints included, and set \path{defer_on_ambiguous=True}. The saved summaries select $\tau^*=0.50$ in all 450 model--fold--scenario evaluations. This selected value is an empirical result for the configured candidate grid, not a guarantee of optimality over untested thresholds. The archived alternate configuration files are not independently established as the executed configurations.
+
+\section[Supplementary disagreement resolution]{Supplementary safety-constrained disagreement resolution}\label{sec:method_disagreement}
+We additionally evaluate a separate policy extension without altering the baseline CSP-CAD decision rule. A disagreement is eligible for resolution only when the baseline retains an observation, its conformal set is a singleton, and the singleton label differs from $\widehat y_{b^*}(x)$. For such observations, the candidate actions are
+\[
+\begin{aligned}
+\mathcal A=\{&\texttt{keep\_classifier},\\
+&\texttt{use\_singleton},\\
+&\texttt{defer\_disagreement}\}.
+\end{aligned}
+\] Outside this disagreement subset, every candidate retains the baseline decision.
+
+For each candidate $a$, empirical retained recall on the tuning partition is
+\begin{equation}\label{eq:retained_recall}
+ \widehat R_{\mathrm{tune}}(a)=\frac{\mathrm{TP}_{\mathrm{tune}}(a)}{\mathrm{TP}_{\mathrm{tune}}(a)+\mathrm{FN}_{\mathrm{tune}}(a)},
+\end{equation}
+provided the denominator is positive; otherwise recall is undefined and the candidate is infeasible. For a specified target $r\in\{0.80,0.90\}$, the feasible actions are $\mathcal A_r=\{a\in\mathcal A:\widehat R_{\mathrm{tune}}(a)\text{ is defined and }\widehat R_{\mathrm{tune}}(a)\geq r\}$. If $\mathcal A_r\ne\varnothing$, the policy chooses
+\begin{equation}\label{eq:disagreement_selection}
+ a^*=\underset{a\in\mathcal A_r}{\operatorname{argmin}}\big(\widehat{\mathcal C}_{\mathrm{tune}}(a),\operatorname{rank}(a)\big),
+\end{equation}
+where $\operatorname{rank}$ follows the listed action order. If no candidate is feasible, the policy falls back to \texttt{keep\_classifier} and records \texttt{fallback\_no\_feasible\_action}; the fallback is not represented as satisfying the recall target. One action is selected per model, outer fold, cost scenario, and recall target, and applied to all eligible disagreements on the independent test partition. The action is chosen after the baseline thresholds have been tuned, not through joint optimization. Tuning feasibility does not guarantee that the same recall threshold will be met on independent test data.
+
+\section[Repeated CV and data separation]{Repeated stratified cross-validation and data separation}\label{sec:exp_splits}
+The experiment uses repeated stratified $K$-fold cross-validation with $K=5$ folds and 10 repeats, giving 50 outer test evaluations per model. Each outer split reserves 20\% of the dataset as an independent test partition. The remaining 80\% is stratified into four mutually disjoint development partitions: 50\% for fitting the classifier, 10\% for fitting the probability calibrator, 10\% for computing the conformal quantile, and 10\% for choosing the classification and deferral thresholds. Table~\ref{tab:exp_partition} summarizes the partition sizes recorded in the fold summaries.
+\begin{table}[t]
+\centering
+\caption[Outer-fold partition sizes]{Partition sizes within each outer-fold evaluation. Percentages refer to the complete 10,000-observation dataset, not to the outer development partition.}\label{tab:exp_partition}
+\begin{tabular}{lrr}
+\toprule
+Partition & Share (\%) & Observations \\
+\midrule
+Model training & 50 & 5,000 \\
+Probability calibration & 10 & 1,000 \\
+Conformal calibration & 10 & 1,000 \\
+Policy tuning & 10 & 1,000 \\
+Independent test & 20 & 2,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The runner uses \path{RepeatedStratifiedKFold} for the outer split and stratified \path{train_test_split} calls for the four development partitions. It checks partition sizes, nonoverlap, and the presence of positive labels in every partition. A fold-specific seed is computed as the configured outer random state plus $1000$ times the fold number; the internal development splits use that seed and increments of one and two. The base model and calibrator are fitted without test labels. The conformal quantile is computed on conformal calibration only. The classification and deferral thresholds are chosen using policy-tuning data; the selected decisions are then evaluated on the held-out test partition. The supplementary disagreement actions were evaluated in a separate matched experiment, with selection restricted to the policy-tuning partition. Test observations recur across the 10 repeats, so the resulting 50 evaluations are \emph{not} 50 independent test samples. The three primary model YAML configurations specify \path{repeated_cv.random_state=42}, \texttt{n\_splits=5}, and \texttt{n\_repeats=10}. The saved test-summary records independently report \texttt{random\_seed=42} in all 450 records and satisfy \texttt{fold\_seed}=42+1000\,\texttt{fold\_number} for each record (fold numbers 1--50, yielding seeds 1042--50042). The six numbered alternate YAML files do not contain a \texttt{repeated\_cv} block and therefore do not independently establish the outer seed. These checks verify the saved seed metadata and consistency with the runner; they do not independently authenticate every archived alternate configuration file as an executed input.
+
+
+\section{Conformal and policy configurations}\label{sec:exp_settings}
+The fold-level results record a conformal miscoverage parameter $\alpha=0.10$ for all three models, corresponding to a nominal 90\% \emph{marginal} coverage target under the applicable exchangeability assumptions. The quantile and prediction-set construction follow Section~\ref{sec:method_conformal}. The classifier threshold is tuned on the policy partition using the recall-constrained, precision-first rule in Section~\ref{sec:method_threshold}; all nine archived model YAML configurations specify 100 evenly spaced classification-threshold candidates from 0.01 through 0.50, with a tuning recall target of 0.90. A separate deferral threshold $\tau$ is selected by minimizing tuning-partition operational cost, with deferred fraction and then $\tau$ as tie breakers. The observed selected $\tau$ is 0.50 in all summary rows; this is a reported selected value, \emph{not} evidence of the full search-grid endpoints. All nine archived model YAML configurations specify 100 evenly spaced candidate deferral thresholds from $0.50$ through $0.99$ (inclusive), with \path{defer_on_ambiguous=True}. The evaluation runner constructs this grid using \texttt{np.linspace} and uses a lexicographic minimization of tuning cost, deferred fraction, and $\tau$. The observed selected $\tau$ is $0.50$ in all 450 test-summary rows. The archived configuration versions cannot be conclusively linked to the saved run without an immutable manifest.
+
+
+\section{Operational cost scenarios}\label{sec:exp_costs}
+For each fitted model and outer fold, the policy is tuned and evaluated under the three prespecified experimental cost triples in Table~\ref{tab:exp_costs}. The order is always $(C_{\mathrm{FN}}/C_{\mathrm{FP}}/C_{\mathrm{DEF}})$. Each triple is an assumed relative penalty structure, not an empirically measured maintenance budget. The 30/1/5 scenario increases both the false-negative and the deferral penalties relative to 20/1/2; the two effects cannot be attributed to one coefficient in isolation.
+\begin{table}[t]
+\centering
+\caption[Assumed operational cost scenarios]{Assumed operational cost scenarios, expressed consistently as $(C_{\mathrm{FN}}/C_{\mathrm{FP}}/C_{\mathrm{DEF}})$.}\label{tab:exp_costs}
+\begin{tabular}{lrrr}
+\toprule
+Scenario & $C_{\mathrm{FN}}$ & $C_{\mathrm{FP}}$ & $C_{\mathrm{DEF}}$ \\
+\midrule
+10/1/1 & 10 & 1 & 1 \\
+20/1/2 (primary) & 20 & 1 & 2 \\
+30/1/5 & 30 & 1 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{Evaluation metrics and aggregation}\label{sec:exp_metrics}
+For every frozen test evaluation we record the model's AUROC, area under the precision--recall curve (average precision), recall, precision, $F_1$, Brier score, log loss, and expected calibration error (ECE). The implemented ECE divides the unit probability interval into equal-width bins and computes the frequency-weighted absolute difference between the mean predicted positive-class probability and the empirical positive-class frequency within each nonempty bin. The three primary archived model YAML files specify \path{evaluation.ece_bins=10}; the evaluation runner passes this value to the ECE helper, which also defaults to ten bins. The implementation includes both probability endpoints, including predictions of exactly zero and exactly one, in the ten-bin ECE calculation. Empty bins contribute zero. The six numbered alternative YAML files omit the \texttt{evaluation} block and therefore do not independently confirm the setting. As with other archived settings, the execution manifests record source and dataset hashes, while the archived alternative YAML files are not independently authenticated as the executed configurations.
+
+For the selective policy, let $N$ denote the number of test observations, $N_{\mathrm{ret}}$ the retained count, and $N_{\mathrm{def}}=N-N_{\mathrm{ret}}$ the deferred count. We report prediction coverage $N_{\mathrm{ret}}/N$, deferred fraction $N_{\mathrm{def}}/N$, retained error $(\mathrm{FP}+\mathrm{FN})/N_{\mathrm{ret}}$, retained recall $\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$ when its denominator is positive, retained precision $\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$ when defined, and operational cost per test observation as in Eq.~\ref{eq:operational_cost}. All confusion-matrix counts exclude deferred observations. The detected fraction of \emph{all} failures, which has a different denominator from retained recall, is
+\begin{equation}\label{eq:exp_detected_failure_fraction}
+ \mathrm{DetectedFailureFraction}=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}+N_{\mathrm{deferred,failures}}}.
+\end{equation}
+We distinguish conformal marginal coverage, $N^{-1}\sum_{i=1}^N\mathbf 1\{y_i\in\Gamma_\alpha(x_i)\}$, from failure-class coverage, computed only over observations with $y_i=1$. We additionally report average prediction-set size and the proportions of empty, singleton, and two-label sets. Conformal coverage and prediction coverage are distinct quantities.
+
+Metrics are summarized as arithmetic means and sample standard deviations across the 50 outer-fold evaluations for each model, policy, and cost scenario. These standard deviations describe fold-to-fold variability; they are not independent-sample confidence intervals. We do not infer statistical significance from repeated-fold averages alone. Curves computed by sweeping candidate deferral thresholds over the policy-tuning partition are labeled \emph{tuning diagnostics}, never independent-test trade-off curves.
+
+
+\section{Supplementary disagreement-resolution protocol}\label{sec:exp_extension}
+The supplementary extension considers retaining the classifier label, substituting the conformal singleton label, or deferring a disagreement. Action selection uses empirical retained recall on the policy-tuning partition at targets 0.80 and 0.90, with the chosen action frozen before independent held-out evaluation. Tuning feasibility is not a held-out recall guarantee.
+
+\chapter{Analysis and Results}
+This chapter reports the held-out results from experiment identified by the source run manifest. The primary source is the fold-summary CSV in \path{results/step3/}; curve plots also use the per-observation held-out predictions from the authenticated experiment described in the accompanying Step~3 validation record. Each model was evaluated on the same 50 overlapping stratified outer folds. Means and fold standard deviations are descriptive, not estimates from 50 independent experiments. Costs are assumed relative penalties rather than observed maintenance expenditures.
+
+\section{Classifier Performance}
+\begin{table}[htbp]\centering\small
+\caption[Held-out classifier metrics across 50 overlapping folds]{Held-out classifier metrics: mean $\pm$ descriptive standard deviation across 50 overlapping folds. Recall is the underlying classifier metric, not a guarantee for retained decisions. Source: \texttt{results/step3/corrected\_all\_models\_50fold\_summary.csv}; partition=test.}\label{tab:ch4_corrected_classifier}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrr}\toprule
+Model & AUROC & AUPRC & Recall & Brier \\
+\midrule
+Random Forest & 0.946 $\pm$ 0.021 & 0.681 $\pm$ 0.054 & 0.890 $\pm$ 0.063 & 0.016 $\pm$ 0.002 \\
+XGBoost & 0.956 $\pm$ 0.025 & 0.681 $\pm$ 0.064 & 0.905 $\pm$ 0.081 & 0.016 $\pm$ 0.002 \\
+RUSBoost & 0.955 $\pm$ 0.018 & 0.557 $\pm$ 0.060 & 0.918 $\pm$ 0.056 & 0.020 $\pm$ 0.002 \\
+\bottomrule\end{tabular}}
+\end{table}
+
+Table~\ref{tab:ch4_corrected_classifier} compares ranking, rare-failure retrieval, thresholded recall and probability accuracy. XGBoost has the highest mean AUROC, whereas Random Forest has the highest mean AUPRC. RUSBoost has similar AUROC to XGBoost but lower AUPRC, emphasizing that ranking summaries can conceal differences on the rare positive class.
+The held-out ROC and precision--recall curves are displayed together in Figure~\ref{fig:ch4_roc_pr}. The interpolated foldwise mean curves are descriptive; their areas should not be substituted for the mean foldwise AUROC and AUPRC reported in Table~\ref{tab:ch4_corrected_classifier}.
+\begin{figure}[htbp]\centering
+\begin{minipage}{.49\textwidth}\centering
+\includegraphics[width=\linewidth]{figures/step3/heldout_roc_curves.pdf}
+\end{minipage}\hfill
+\begin{minipage}{.49\textwidth}\centering
+\includegraphics[width=\linewidth]{figures/step3/heldout_pr_curves.pdf}
+\end{minipage}
+\caption{Held-out foldwise-interpolated mean ROC (left) and precision--recall (right) curves from calibrated failure probabilities, 50 overlapping folds per model. Curves are descriptive and independent of operational cost scenarios. Source: results/step3/run\_records/[model]/heldout\_predictions.csv.}\label{fig:ch4_roc_pr}
+\end{figure}
+
+\section{Calibration Performance}
+\begin{figure}[htbp]\centering
+\includegraphics[width=.84\textwidth]{figures/step3/heldout_reliability.pdf}
+\caption{Held-out reliability diagrams using 10 equal-width bins of calibrated failure probability, aggregated descriptively across overlapping folds. Source: run heldout\_predictions.csv; no cost scenario applies.}\label{fig:ch4_reliability}\end{figure}
+
+Figure~\ref{fig:ch4_reliability} displays the held-out reliability pattern. Mean ECE, computed from the fold-summary records, was 0.0081 for Random Forest, 0.0084 for XGBoost and 0.0086 for RUSBoost (50 overlapping folds per model; source: the held-out fold-summary CSV). ECE is a bin-dependent diagnostic. Small overall ECE does not establish calibration for the minority failure class. A paired uncalibrated-versus-calibrated ablation was not performed.
+\section{Conformal Prediction Analysis}
+\begin{table}[htbp]\centering\small
+\caption[Held-out conformal prediction statistics]{Empirical held-out conformal statistics at $\alpha=0.10$, averaged over 50 overlapping folds. Source: \texttt{results/step3/corrected\_all\_models\_50fold\_summary.csv}, partition=test.}\label{tab:ch4_conformal}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrr}\toprule
+Model & Marginal & Failure class & Set size & Empty fraction \\
+\midrule
+Random Forest & 0.928 & 0.279 & 0.934 & 0.066 \\
+XGBoost & 0.926 & 0.265 & 0.932 & 0.068 \\
+RUSBoost & 0.917 & 0.099 & 0.923 & 0.077 \\
+\bottomrule\end{tabular}}
+\end{table}
+\begin{figure}[htbp]\centering
+\includegraphics[width=.84\textwidth]{figures/step3/heldout_conformal_coverage.pdf}
+\caption[Marginal and failure-class conformal coverage]{Held-out empirical marginal and failure-class conformal coverage at $\alpha=0.10$, 50 overlapping folds per model. The 90\% reference is a nominal marginal target, not a class-conditional guarantee. Source: \texttt{results/step3/corrected\_all\_models\_50fold\_summary.csv}.}\label{fig:ch4_conformal}\end{figure}
+
+Table~\ref{tab:ch4_conformal} and Figure~\ref{fig:ch4_conformal} distinguish marginal coverage from the substantially weaker observed coverage on actual failures. Ordinary split conformal prediction does not guarantee class-conditional coverage. The evaluated run produced empty and singleton sets, with no two-label sets; empty sets were deferred. The average prediction-set size therefore equals the singleton fraction in this experiment, not as a general property of conformal prediction.
+\section{Cost-Aware Deferral and Risk--Coverage Analysis}
+\begin{table}[htbp]\centering\small
+\caption{Held-out outcomes of policies selected without test labels. Each complete tuple specifies $C_{FN}/C_{FP}/C_{DEF}$. Values are means over 50 overlapping folds; source: all\_models\_50fold\_summary.csv, partition=test.}\label{tab:ch4_cost}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}\toprule
+Model & $C_{FN}/C_{FP}/C_{DEF}$ & Retained & Deferred & Ret. error & Ret. recall & Cost/sample \\
+\midrule
+Random Forest & 10/1/1 & 0.934 & 0.066 & 0.046 & 0.712 & 0.14053 \\
+Random Forest & 20/1/2 & 0.934 & 0.066 & 0.046 & 0.712 & 0.24124 \\
+Random Forest & 30/1/5 & 0.934 & 0.066 & 0.046 & 0.712 & 0.47337 \\
+XGBoost & 10/1/1 & 0.932 & 0.068 & 0.068 & 0.739 & 0.15807 \\
+XGBoost & 20/1/2 & 0.932 & 0.068 & 0.068 & 0.739 & 0.25589 \\
+XGBoost & 30/1/5 & 0.932 & 0.068 & 0.068 & 0.739 & 0.48935 \\
+RUSBoost & 10/1/1 & 0.923 & 0.077 & 0.048 & 0.627 & 0.14520 \\
+RUSBoost & 20/1/2 & 0.923 & 0.077 & 0.048 & 0.627 & 0.24873 \\
+RUSBoost & 30/1/5 & 0.923 & 0.077 & 0.048 & 0.627 & 0.50672 \\
+\bottomrule\end{tabular}}
+\end{table}
+\begin{figure}[htbp]\centering
+\includegraphics[width=.84\textwidth]{figures/step3/heldout_cost_scenarios.pdf}
+\caption[Held-out mean operational cost across three hypothetical cost scenarios]{Mean held-out cost per sample for complete hypothetical tuples $(C_{FN},C_{FP},C_{DEF})=(10,1,1),(20,1,2),(30,1,5)$; policies were selected on disjoint policy-tuning data. Source: \texttt{results/step3/corrected\_all\_models\_50fold\_summary.csv}.}\label{fig:ch4_cost}\end{figure}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=.88\textwidth]{figures/step3/heldout_prediction_coverage_by_scenario.pdf}
+\caption{Held-out automated prediction coverage (fraction receiving a nondeferred decision) by complete assumed cost tuple $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})=(10,1,1),(20,1,2),(30,1,5)$. Each bar is the descriptive mean over 50 overlapping held-out folds, not an independent-sample estimate. The policies were fixed using disjoint policy-tuning partitions. Source: results/step3/all\_models\_50fold\_summary.csv, partition=test.}\label{fig:ch4_prediction_coverage}
+\end{figure}
+Figure~\ref{fig:ch4_prediction_coverage} compares automated prediction coverage, which is the nondeferred fraction, rather than conformal set coverage. Across all three hypothetical cost tuples, the mean retained fractions are 93.429\% for Random Forest, 93.218\% for XGBoost and 92.277\% for RUSBoost. Within each model, the selected policy and retained fraction are unchanged across the three tuples; changing the assumed cost coefficients therefore changes evaluated cost but not the selected deferral rate in this run. These fold averages are descriptive because observations recur across repeated folds.
+
+Table~\ref{tab:ch4_cost} and Figure~\ref{fig:ch4_cost} compare the observed costs within each complete assumed scenario. Random Forest has the lowest mean cost for each evaluated tuple, but these hypothetical penalties do not establish real industrial savings. Across all 450 model--fold--scenario combinations, the selected confidence threshold was $\tau=0.50$, the minimum candidate value; thus the confidence gate supplied no more restrictive operating point. In this run, deferrals were driven by conformal set structure. Retained recall conditions on nondeferred failures and is not a guarantee of detecting all failures.
+The policy-tuning risk--coverage diagnostic for the primary cost tuple $(20,1,2)$ is retained in Appendix~\ref{app:supplementary_diagnostics}, Figure~\ref{fig:ch4_tuning_risk}. It is not an independent held-out test curve.
+\section{Supplementary Disagreement Resolution}
+The eligibility subset consists of retained baseline predictions whose conformal singleton label disagrees with the classifier. A descriptive held-out eligibility audit is provided in Appendix~\ref{app:supplementary_diagnostics}, Table~\ref{tab:ch4_disagreement_eligibility}; eligibility alone does not establish the effectiveness of changing an action.
+A matched evaluation selected disagreement actions exclusively on the policy-tuning partition and evaluated the frozen choice on held-out observations. Table~\ref{tab:ch4_matched_disagreement} summarizes \emph{all three} complete hypothetical cost scenarios and both retained-recall targets (0.80 and 0.90). The baseline cost is that of \texttt{keep\_classifier}; a negative selected-minus-baseline difference favors the extension. ``Feasible'' denotes tuning-partition recall feasibility, whereas ``test met'' is a post-selection held-out diagnostic, never a selection criterion. Each row summarizes 50 overlapping test folds.
+\begin{table}[htbp]\centering\scriptsize
+\caption{Matched held-out disagreement-action results across all three complete cost tuples $(C_{FN},C_{FP},C_{DEF})$. RF = Random Forest; XGB = XGBoost; RUS = RUSBoost. Feasible, singleton selected and test target met are counts out of 50 folds; no \texttt{defer\_disagreement} action was selected. Baseline and selected cost are mean cost per test observation; $\Delta$ is selected minus baseline. All choices were frozen before testing. Source: results/step4\_matched/matched\_action\_test\_SELECTED\_ONLY.csv; derived all\_scenario\_summary.csv.}\label{tab:ch4_matched_disagreement}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrr}\toprule
+$C_{FN}/C_{FP}/C_{DEF}$ & Model & Recall target & Feasible/50 & Singleton/50 & Baseline cost & Selected cost & $\Delta$ cost & Test met/50 \\
+\midrule
+10/1/1 & RUS & 0.80 & 17 & 0 & 0.14520 & 0.14520 & +0.00000 & 15 \\
+10/1/1 & RUS & 0.90 & 7 & 0 & 0.14520 & 0.14520 & +0.00000 & 6 \\
+10/1/1 & RF & 0.80 & 24 & 0 & 0.14053 & 0.14053 & +0.00000 & 22 \\
+10/1/1 & RF & 0.90 & 10 & 0 & 0.14053 & 0.14053 & +0.00000 & 8 \\
+10/1/1 & XGB & 0.80 & 30 & 4 & 0.15807 & 0.15357 & -0.00450 & 25 \\
+10/1/1 & XGB & 0.90 & 13 & 0 & 0.15807 & 0.15807 & +0.00000 & 14 \\
+20/1/2 & RUS & 0.80 & 17 & 0 & 0.24873 & 0.24873 & +0.00000 & 15 \\
+20/1/2 & RUS & 0.90 & 7 & 0 & 0.24873 & 0.24873 & +0.00000 & 6 \\
+20/1/2 & RF & 0.80 & 24 & 0 & 0.24124 & 0.24124 & +0.00000 & 22 \\
+20/1/2 & RF & 0.90 & 10 & 0 & 0.24124 & 0.24124 & +0.00000 & 8 \\
+20/1/2 & XGB & 0.80 & 30 & 3 & 0.25589 & 0.25453 & -0.00136 & 25 \\
+20/1/2 & XGB & 0.90 & 13 & 0 & 0.25589 & 0.25589 & +0.00000 & 14 \\
+30/1/5 & RUS & 0.80 & 17 & 0 & 0.50672 & 0.50672 & +0.00000 & 15 \\
+30/1/5 & RUS & 0.90 & 7 & 0 & 0.50672 & 0.50672 & +0.00000 & 6 \\
+30/1/5 & RF & 0.80 & 24 & 0 & 0.47337 & 0.47337 & +0.00000 & 22 \\
+30/1/5 & RF & 0.90 & 10 & 0 & 0.47337 & 0.47337 & +0.00000 & 8 \\
+30/1/5 & XGB & 0.80 & 30 & 3 & 0.48935 & 0.49039 & +0.00104 & 25 \\
+30/1/5 & XGB & 0.90 & 13 & 0 & 0.48935 & 0.48935 & +0.00000 & 14 \\
+\bottomrule\end{tabular}}
+\end{table}
+The XGBoost 0.80-target action reduced mean cost by 0.00450 under $(10,1,1)$ and 0.00136 under $(20,1,2)$, but increased it by 0.00104 under $(30,1,5)$; hence the cost effect depends on the joint assumed penalties. Across all three cost tuples and both recall targets, \texttt{keep\_classifier} was selected in 890 of 900 model-fold-scenario-target combinations and \texttt{use\_singleton} in 10; \texttt{defer\_disagreement} was never selected. No action satisfied the tuning recall constraint in 597 of 900 selections, causing the documented baseline fallback. Consequently, the extension provides no general evidence of improved cost or guaranteed safety: even when an action was tuning-feasible, the held-out recall target was frequently unmet. The 50 overlapping folds are descriptive repeated evaluations, not independent replications. The extension is evaluated separately and does not alter the primary CSP-CAD three-model comparison.
+\section{Statistical Analysis and Interpretation}
+The 50 folds reuse observations across repeats. Accordingly, foldwise standard deviations describe variation across these evaluations and are not independent-replicate uncertainty intervals. No Friedman/Wilcoxon significance claim is made from overlapping folds. A confirmatory comparison requires a design that accounts for dependence, preferably with independent machine groups or external datasets.
+\section{Summary of Results}
+The evaluation run supports descriptive comparisons of three ensembles, calibration diagnostics, empirical marginal and failure-class coverage, and frozen-policy outcomes under three hypothetical cost scenarios. It does not demonstrate class-conditional conformal guarantees, recall guarantees, prospective maintenance savings or generalization across time or machine groups.
+
+\chapter{Conclusion and Results Discussion}
+
+This chapter interprets the held-out findings, assesses the research objectives and contributions, and identifies limitations and directions for future investigation. It distinguishes observed benchmark performance from formal guarantees and real-world deployment outcomes.
+
+\section{Summary of Research Findings}
+The experiment evaluated Random Forest, XGBoost and RUSBoost on five stratified folds repeated ten times, with disjoint within-fold training (50\%), probability calibration (10\%), conformal calibration (10\%), policy tuning (10\%) and held-out test (20\%) partitions. The 50 folds overlap.
+
+Mean held-out AUROC was 0.9460 for Random Forest, 0.9557 for XGBoost and 0.9554 for RUSBoost; corresponding AUPRC was 0.6813, 0.6807 and 0.5567. XGBoost led narrowly in AUROC, while Random Forest led in AUPRC. Mean ECE was 0.00814, 0.00842 and 0.00855, respectively. These aggregate diagnostics do not establish minority-class probability calibration.
+
+At $\alpha=0.10$, empirical marginal conformal coverage was 0.92836, 0.92586 and 0.91735; observed failure-class coverage was 0.27901, 0.26545 and 0.09909. Thus acceptable marginal coverage coexisted with poor failure-class coverage. The standard marginal conformal guarantee does not extend automatically to failure-class conditional coverage.
+
+For the primary complete hypothetical tuple $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})=(20,1,2)$, mean held-out cost per sample was 0.24124 for Random Forest, 0.25589 for XGBoost and 0.24873 for RUSBoost. The additional complete tuples $(10,1,1)$ and $(30,1,5)$ are reported in Table~\ref{tab:ch4_cost}. All selected confidence thresholds equaled $\tau=0.50$, the lower grid boundary, so no additional restrictive confidence threshold was selected. Costs are relative assumptions, not measured industrial savings.
+
+A separate matched evaluation of disagreement-resolution actions was conducted using the same evaluation protocol; its limited findings do not support general claims of improved cost or guaranteed held-out recall.
+
+\section{Achievement of Research Objectives}
+
+\subsubsection{Objective 1: Predictive machine-learning models for rare failures}
+The evaluation supports a comparative assessment of Random Forest, XGBoost and RUSBoost on held-out AI4I observations. This objective is assessed for those three ensembles only; Logistic Regression, Decision Tree and majority-class baselines were not evaluated under the matched protocol, so no relative-performance conclusion is drawn for them.
+
+\subsubsection{Objective 2: Reliability of probability estimates}
+Isotonic probability calibration was included on a partition separate from both conformal calibration and policy tuning. The evaluation reports held-out aggregate ECE, Brier score and log loss for the calibrated models. It does not establish an improvement attributable to calibration, because paired uncalibrated held-out predictions were not archived in the evaluation package.
+
+\subsubsection{Objective 3: Quantification of predictive uncertainty}
+Split conformal prediction produced empirical marginal coverage above 0.90 on average for all three models under the evaluated protocol. The failure-class coverage values were substantially lower, so this objective is met only in the sense of measuring and reporting set-valued uncertainty, not establishing failure-specific coverage guarantees or validity under temporal shift.
+
+\subsubsection{Objective 4: Cost-aware selective decision support}
+A tuning-selected deferral policy was evaluated on held-out data under the three complete hypothetical cost tuples. The results quantify coverage, retained error, recall and cost per sample, but cannot establish actual industrial savings because the penalties and expert-review outcomes were not measured in deployment.
+
+\subsubsection{Objective 5: Integration of conformal sets with deferral}
+The predictive-maintenance adaptation used conformal set structure alongside confidence thresholds in the decision policy. Empty and ambiguous sets were deferred. The retained classifier label need not match the conformal singleton label, motivating the separately reported disagreement-resolution extension. The study evaluates this integration rather than claiming to originate the broader conformal selective deferral idea \parencite{hyun_kwon_6280535f}.
+
+\section{Research Contributions}
+
+\subsubsection{Contribution 1: Domain-specific CSP-CAD adaptation}
+The study adapts prior conformal selective deferral concepts to synthetic predictive-maintenance failure prediction, with an explicit division between model fitting, two calibration tasks, policy selection and held-out evaluation \parencite{hyun_kwon_6280535f}.
+
+\subsubsection{Contribution 2: Conformal information in selective decisions}
+Prediction-set structure is incorporated into deferral, making ambiguous and empty sets operationally visible rather than relying solely on an unqualified confidence score. This is an evaluated decision rule, not a demonstrated real-world human-in-the-loop process.
+
+\subsubsection{Contribution 3: Repeated cross-validation with independent policy tuning}
+The 5$\times$10 repeated stratified design provides descriptive results across overlapping resamples while avoiding test-tuned threshold selection. It does not supply 50 statistically independent replications.
+
+\subsubsection{Contribution 4: Cost and uncertainty evaluation}
+The evaluation reports classifier metrics, calibration diagnostics, marginal and failure-class conformal coverage, prediction-set sizes, deferral fractions, retained performance and operational costs under each complete tuple $(C_{\mathrm{FN}},C_{\mathrm{FP}},C_{\mathrm{DEF}})$. The cost and coverage figures summarize \emph{tuning-selected operating points on held-out test folds}; they are not complete independent-test risk--coverage or cost--coverage threshold sweeps.
+
+\subsubsection{Contribution 5: Supplementary disagreement-resolution analysis}
+A separate matched evaluation of the safety-constrained disagreement-resolution extension found that the baseline action was generally selected and held-out recall targets were frequently unmet.
+
+\section{Limitations of the Research}
+
+\subsubsection{5.4.1 Synthetic dataset and external validity}
+AI4I 2020 is synthetic. Separate work on AI4I-PMDI describes a different predictive-maintenance dataset designed to represent complex industrial-setting irregularities \parencite{jean_victor_autran_63bbfe79}; it is not the AI4I 2020 dataset evaluated here. The study did not validate against a prospective industrial deployment, chronological holdout or unseen machine-group holdout. Consequently, it does not establish performance under equipment aging, drift, cross-machine generalization or real operating conditions \parencite{ragavan_k_92b32dc7}.
+
+\subsubsection{5.4.2 Binary failure formulation}
+The outcome is binary machine failure rather than diagnosis of specific failure mechanisms or remaining useful life. This limits the maintenance actions that can be inferred from the predictions.
+
+\subsubsection{5.4.3 Conformal validity and rare-failure coverage}
+Standard split conformal guarantees concern marginal coverage under exchangeability and the specified calibration procedure. Empirical repeated-CV coverage does not prove the assumptions, failure-class coverage, or robustness under temporal dependence and distribution shift \parencite{rina_foygel_barber_41b29d15}. The very low observed failure-class coverage warrants particular caution.
+
+\subsubsection{5.4.4 Hypothetical cost function}
+The three cost tuples $(10,1,1)$, $(20,1,2)$ and $(30,1,5)$ represent relative assumed penalties. They are not observed financial losses, and all three components vary between scenarios. No claim of general monetary savings follows from their numerical values.
+
+\subsubsection{5.4.5 Deferred decisions and human expertise}
+The evaluation charges a deferral penalty but does not simulate or observe the subsequent human decision, delay, capacity constraint or review error. Deferred cases must not be counted as correctly identified failures.
+
+\subsubsection{5.4.6 Model and baseline coverage}
+The main comparison covers three ensemble models. Matched held-out Logistic Regression, Decision Tree and majority-class evaluations were not conducted; nor were deep, Bayesian or modern learning-to-defer baselines evaluated.
+
+\subsubsection{5.4.7 Cross-validation dependence and statistical inference}
+The repeated outer-fold records overlap. Their standard deviations are descriptive; naive Friedman or Wilcoxon analyses treating all 50 records as independent would not provide valid independent-replicate inference. Although matched fold identifiers are available for descriptive paired differences, they do not create independent replicates. Accordingly, no inferential $p$-values are claimed from the overlapping-fold evaluations. Future confirmatory testing requires a prespecified endpoint and multiplicity adjustment with an evaluation design that handles shared observations, ideally through independent datasets or machine groups.
+
+\subsubsection{5.4.8 Calibration, tuning and source provenance}
+ECE is a bin-dependent measure and paired uncalibrated outputs are unavailable. The evaluation run manifest provides per-observation predictions, source and dataset hashes, and per-model execution manifests, but no independent external replication or hardware-performance claims are made.
+
+\subsubsection{5.4.9 Supplementary extension scope}
+The separately evaluated disagreement-resolution extension did not establish consistent cost improvements or held-out recall guarantees. Further independent validation remains necessary.
+
+\section{Recommendations and Future Work}
+
+\subsubsection{5.5.1 Evaluation on real industrial datasets}
+Prospective, temporally ordered and machine-group-held-out evaluations should be conducted on real manufacturing, energy, transport or offshore asset records, with shift monitoring and explicit deployment acceptance criteria.
+
+\subsubsection{5.5.2 Multi-class failure diagnosis}
+Future work should distinguish failure modes, evaluate class-specific coverage, and investigate whether maintenance actions can be made more targeted than a binary alarm.
+
+\subsubsection{5.5.3 Adaptive and class-conditional conformal methods}
+Class-conditional, Mondrian, online and shift-aware conformal procedures should be compared, with explicit attention to minority failure coverage and the assumptions behind any stated guarantees.
+
+\subsubsection{5.5.4 Dynamic cost modelling}
+Future cost models should incorporate asset criticality, downtime, inspection delay, false-alarm consequences and expert-review capacity; their parameters should be estimated or validated with operational stakeholders.
+
+\subsubsection{5.5.5 Human-in-the-loop evaluation}
+Prospective user studies should measure how engineers interpret probability scores, conformal sets and deferral messages, including review accuracy, latency, workload and the effect of uncertainty presentation. No benefit to human decision quality is inferred from the current offline experiment.
+
+\subsubsection{5.5.6 Explainable deferral decisions}
+SHAP, LIME or other explanations could be evaluated for their usefulness in explaining both failure predictions and abstention decisions, with care not to equate plausible explanations with causal validity.
+
+\subsubsection{5.5.7 Bayesian and deep learning extensions}
+Bayesian neural networks, deep ensembles and probabilistic neural architectures are potential comparisons, subject to consistent calibration and independent policy evaluation.
+
+\subsubsection{5.5.8 Deployment-oriented evaluation}
+Real-time computational constraints, alert fatigue, expert-review capacity, drift monitoring, recalibration and maintenance intervention outcomes should be assessed before deployment claims are made.
+
+\subsubsection{5.5.9 Learning-to-defer benchmarks}
+Future comparisons should include appropriately matched learning-to-defer and training-free conformal deferral baselines, with identical data partitions, cost assumptions and independent-test reporting \parencite{tim_bary_c1274fa5}.
+
+\section{Conclusion}
+
+This thesis evaluates a predictive-maintenance adaptation of conformal selective prediction with cost-aware deferral using a repeated stratified cross-validation protocol with disjoint policy-tuning and held-out test partitions. The evidence supports descriptive comparison of three ensemble models, separate reporting of empirical marginal and failure-class coverage, and held-out assessment of selective decisions under three fully specified assumed cost scenarios.
+
+The principal scientific finding is qualified rather than absolute: conformal sets and tuned deferral rules can be integrated into a coherent decision-support evaluation, but good aggregate coverage and low ECE do not imply reliable failure-class coverage, test recall guarantees or reduced real-world maintenance costs. In particular, the results reveal markedly lower empirical coverage for the rare failure class than for the overall population. The separately evaluated disagreement-resolution extension warrants further validation on independent data.
+
+Accordingly, the CSP-CAD adaptation is best understood as a benchmark-tested framework for studying uncertainty-aware maintenance decisions, not a validated industrial safety system. Future research must address temporal and machine-level generalization, class-conditional uncertainty, realistic deferral costs, human decision outcomes and reproducible source-to-run provenance.
+
+\section{Key Concepts and Terminology}
+
+\begin{itemize}
+\item \textbf{Predictive maintenance}: Using condition and operational data to support maintenance planning.
+\item \textbf{Conformal prediction}: A method constructing prediction sets with marginal coverage under specified exchangeability and calibration conditions; not an unconditional failure-class guarantee \parencite{anastasios_n__angelopoulos_422a1902}.
+\item \textbf{Selective prediction}: A decision system that can abstain on selected observations instead of always issuing an automated label.
+\item \textbf{Cost-aware deferral}: A policy that considers assumed false-negative, false-positive and deferral penalties when selecting automated decisions.
+\item \textbf{Isotonic calibration}: A monotone, data-fitted mapping of model scores to probability estimates; its empirical quality must be assessed on held-out data.
+\item \textbf{Retained recall}: Recall computed on the nondeferred subset; not necessarily the fraction of all failures automatically detected.
+\end{itemize}
+\appendix
+\chapter{Supplementary Results Diagnostics}\label{app:supplementary_diagnostics}
+These supporting diagnostics are retained for completeness. The risk--coverage sweep uses the policy-tuning partition, not the independent test partition. The eligibility table describes the held-out disagreement subset without using test labels to select any action.
+\begin{figure}[htbp]\centering
+\includegraphics[width=.84\textwidth]{figures/step3/tuning_risk_coverage.pdf}
+\caption[Policy-tuning risk--coverage curves]{Risk--coverage sweep on the \emph{policy-tuning partition only}, for the complete cost tuple $(C_{FN},C_{FP},C_{DEF})=(20,1,2)$. Curves are not held-out test estimates. Source: \texttt{results/step3/corrected\_all\_models\_TUNING\_ONLY\_curves.csv}.}\label{fig:ch4_tuning_risk}\end{figure}
+
+
+
+\begin{table}[htbp]\centering\small
+\caption{Descriptive held-out disagreement eligibility under the frozen baseline CSP-CAD policy. Disagreement denotes a retained singleton whose label differs from the classifier prediction. True failures are counted solely to describe the eligible subset, not to tune or select an action. Means $\pm$ standard deviations are across 50 overlapping folds; no cost scenario applies to eligibility because all selected $\tau$ values are 0.50. Source: results/step3/run\_records/[model]/heldout\_predictions.csv; derived file: results/step3/heldout\_disagreement\_eligibility\_diagnostic.csv.}\label{tab:ch4_disagreement_eligibility}
+\begin{tabular}{lrrr}\toprule
+Model & Disagreements/fold & SD & True failures/fold \\
+\midrule
+Random Forest & 81.30 & 104.66 & 3.26 \\
+XGBoost & 122.74 & 112.99 & 4.44 \\
+RUSBoost & 86.36 & 88.34 & 4.30 \\
+\bottomrule\end{tabular}\end{table}
+
+\printbibliography
+\end{document}
+
+
+

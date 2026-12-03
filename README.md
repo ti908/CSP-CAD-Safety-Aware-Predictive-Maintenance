@@ -4,6 +4,13 @@
 
 **[Read the final thesis (PDF)](thesis/CSP_CAD_Final_Thesis.pdf)** · [LaTeX manuscript](thesis/source/CSP_CAD_Thesis.tex) · [Methodology](docs/METHODOLOGY.md) · [Experiment provenance](docs/PROVENANCE.md) · [Reproducibility](docs/REPRODUCIBILITY.md)
 
+## Thesis publication and researcher identity
+
+- **Author:** Martin Walter Ampah
+- **Institution:** Kumamoto University, Japan
+- **Thesis DOI:** [10.5281/zenodo.24779932](https://doi.org/10.5281/zenodo.24779932)
+- **ORCID:** [0009-0006-5806-8018](https://orcid.org/0009-0006-5806-8018)
+
 ## Research question and approach
 
 The study asks how probability calibration, conformal prediction sets and cost-aware selective decisions can be combined to support more cautious maintenance decisions when predictions are uncertain. Random Forest, XGBoost and RUSBoost are evaluated using **5 × 10 repeated stratified cross-validation**. Within each outer fold, the data are allocated to training (50%), probability calibration (10%), conformal calibration (10%), policy tuning (10%), and held-out testing (20%). Thresholds and deferral-policy parameters are selected on tuning data; test data are reserved for evaluation.
@@ -47,4 +54,4 @@ AI4I is synthetic, and the study did not establish performance on external indus
 
 ## Data, citation and licensing
 
-AI4I 2020 Predictive Maintenance Dataset, UCI Machine Learning Repository: https://doi.org/10.24432/C5HS5C (CC BY 4.0; see [attribution](docs/DATA_ATTRIBUTION.md)). The repository's `LICENSE` applies to the author's original code and documentation to the extent specified there; it does not override the dataset license. For citation of the research itself, refer to the thesis title page and bibliography; no separate paper DOI is claimed here.
+AI4I 2020 Predictive Maintenance Dataset, UCI Machine Learning Repository: https://doi.org/10.24432/C5HS5C (CC BY 4.0; see [attribution](docs/DATA_ATTRIBUTION.md)). The repository's `LICENSE` applies to the author's original code and documentation to the extent specified there; it does not override the dataset license. For citation of the research itself, use the [Master's thesis DOI](https://doi.org/10.5281/zenodo.24779932) and refer to the thesis title page and bibliography. This DOI identifies the archived thesis, not a separate peer-reviewed paper.
